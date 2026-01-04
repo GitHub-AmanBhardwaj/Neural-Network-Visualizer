@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neural Network Lab</title>
+    <style>
+        /* --- DESIGN SYSTEM --- */
+        :root {
+            --bg-body: #f4f4f4;
+            --bg-panel: #ffffff;
+            --text-primary: #000000;
+            --text-secondary: #666666;
+            --border-color: #000000;
+            --class-0-soft: #dbeafe;
+            --class-1-soft: #fee2e2; 
+            --class-0-solid: #2563eb; 
+            --class-1-solid: #dc2626; 
+        }
+
+        body {
+            background-color: var(--bg-body);
+            color: var(--text-primary);
+            font-family: 'Courier New', Courier, monospace;
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+            font-size: 11px;
+            letter-spacing: 0.5px;
+        }
+
+        #sidebar {
+            width: 340px;
+            background: var(--bg-panel);
+            border-right: 2px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            gap: 16px;
+            overflow-y: auto;
+            z-index: 10;
+        }
+
+        #main {
+            flex-grow: 1;
+            position: relative;
+            background: #ffffff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-image: radial-gradient(#e0e0e0 1px, transparent 1px);
+            background-size: 20px 20px; 
+        }
+
+        h1 { font-size: 13px; font-weight: 900; text-transform: uppercase; margin: 0; padding-bottom: 10px; border-bottom: 2px solid var(--border-color); letter-spacing: 1px; }
+        label { display: block; font-size: 10px; font-weight: bold; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 6px; }
+        .control-group { margin-bottom: 0; }
+
+        select, input[type="text"] { width: 100%; background: transparent; border: 1px solid #ccc; padding: 6px; font-family: inherit; font-size: 11px; outline: none; cursor: pointer; }
+        
+        button { width: 100%; background: #fff; color: #000; border: 1px solid #000; padding: 8px 12px; font-family: inherit; font-size: 10px; font-weight: bold; text-transform: uppercase; cursor: pointer; box-shadow: 2px 2px 0px rgba(0,0,0,1); transition: transform 0.1s, box-shadow 0.1s; }
+        button:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0px rgba(0,0,0,1); }
+        button.primary { background: #000; color: #fff; }
+
+        input[type=range] { -webkit-appearance: none; width: 100%; background: transparent; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 12px; width: 12px; border: 1px solid #000; background: #fff; cursor: pointer; margin-top: -5px; }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 2px; background: #ddd; border: none; }
+
+        .layer-row { display: flex; justify-content: space-between; align-items: center; border: 1px solid #eee; padding: 4px; margin-bottom: 4px; background: #f9f9f9; }
+        .btn-mini { width: 20px; height: 20px; padding: 0; line-height: 18px; text-align: center; box-shadow: none; font-size: 12px; }
+
+        .graph-wrapper { border: 1px solid #000; position: relative; background: #fff; margin-bottom: 10px; overflow: hidden; }
+        .graph-label { position: absolute; top: 0; left: 0; font-size: 9px; background: #000; color: #fff; padding: 2px 4px; z-index: 2; }
+        canvas.graph { width: 100%; height: 100%; display: block; }
+        
+        #loss-wrapper, #acc-wrapper { height: 60px; }
+        #boundary-wrapper { height: 160px; }
+
+        #status-bar { position: absolute; top: 24px; left: 24px; background: #fff; border: 1px solid #000; padding: 12px; box-shadow: 4px 4px 0px rgba(0,0,0,0.1); }
+        .stat-item { margin-bottom: 4px; }
+        .stat-val { font-weight: bold; }
+        
+        .chk-row { display: flex; align-items: center; gap: 8px; margin-top: 8px;}
+        .legend { display: flex; gap: 10px; margin-top: -5px; margin-bottom: 5px; font-size: 9px;}
+        .dot { width: 8px; height: 8px; display: inline-block; border-radius: 50%; margin-right: 3px;}
+    </style>
+</head>
+<body>
+
+    <div id="sidebar">
+        <h1>// Network Control</h1>
+        
+        <div class="control-group">
+            <label>1. Input Source</label>
+            <select id="dataset-select">
+                <option value="moons">Two Moons</option>
+                <option value="circles">Concentric Circles</option>
+                <option value="blobs">Gaussian Blobs</option>
+                <option value="xor">XOR Problem</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label>2. Architecture</label>
+            <div id="layers-list"></div>
+            <button onclick="addLayer()" style="margin-top:8px">+ Add Hidden Layer</button>
+        </div>
+
+        <div class="control-group">
+            <label>3. Hyperparameters</label>
+            
+            <div style="margin-bottom: 12px;">
+                <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+                    <span>Learning Rate</span>
+                    <span id="lr-val">0.02</span>
+                </div>
+                <input type="range" id="lr-slider" min="0.001" max="0.1" step="0.001" value="0.02">
+            </div>
+
+            <div>
+                <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+                    <span>Speed / Delay</span>
+                    <span><span id="speed-val">20</span>ms</span>
+                </div>
+                <input type="range" id="speed-slider" min="0" max="200" step="10" value="20">
+            </div>
+            
+            <div class="chk-row">
+                <input type="checkbox" id="chk-weights">
+                <span>Show Numeric Weights</span>
+            </div>
+        </div>
+
+        <div style="margin-top: 10px;">
+            <button id="btn-train" class="primary">Initialize & Train</button>
+            <button id="btn-reset" style="margin-top: 8px;">Reset System</button>
+        </div>
+
+        <div style="margin-top: 15px;">
+            <label>DECISION SPACE</label>
+            <div class="legend">
+                <span><span class="dot" style="background:var(--class-0-solid);"></span>Class 0</span>
+                <span><span class="dot" style="background:var(--class-1-solid);"></span>Class 1</span>
+            </div>
+            <div class="graph-wrapper" id="boundary-wrapper">
+                <canvas id="boundary-graph" class="graph"></canvas>
+            </div>
+
+            <label>METRICS</label>
+            <div class="graph-wrapper" id="loss-wrapper">
+                <span class="graph-label">LOSS</span>
+                <canvas id="loss-graph" class="graph"></canvas>
+            </div>
+            <div class="graph-wrapper" id="acc-wrapper">
+                <span class="graph-label">ACCURACY</span>
+                <canvas id="acc-graph" class="graph"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div id="main">
+        <canvas id="nn-canvas"></canvas>
+        <div id="status-bar">
+            <div class="stat-item">EPOCH: <span id="disp-epoch" class="stat-val">0</span></div>
+            <div class="stat-item">STATUS: <span id="disp-phase" class="stat-val">IDLE</span></div>
+        </div>
+    </div>
+
+<script>
+    /* --- MATH LIBRARY --- */
+    const sigmoid = x => 1 / (1 + Math.exp(-x));
+    const dSigmoid = x => { const s = sigmoid(x); return s * (1 - s); };
+    const relu = x => Math.max(0, x);
+    const dRelu = x => x > 0 ? 1 : 0;
+    
+    /* --- NEURAL NETWORK CORE (With Momentum) --- */
+    class Node {
+        constructor(nInputs, isOutput) {
+            this.isOutput = isOutput;
+            
+            // He Initialization for Uniform Distribution: sqrt(6 / fan_in)
+            // This is crucial for ReLU to converge well
+            const boundary = Math.sqrt(6 / nInputs);
+            
+            this.weights = Array(nInputs).fill(0).map(() => (Math.random() * 2 - 1) * boundary);
+            this.bias = 0.0; 
+
+            // Momentum storage
+            this.weightVelocities = Array(nInputs).fill(0);
+            this.biasVelocity = 0;
+
+            this.raw = 0; 
+            this.val = 0; 
+            this.delta = 0; 
+            this.lastInputs = [];
+        }
+    }
+
+    class Network {
+        constructor(structure) {
+            this.layers = [];
+            for(let i=1; i<structure.length; i++) {
+                const layerNodes = [];
+                const isOutputLayer = (i === structure.length - 1);
+                for(let n=0; n<structure[i]; n++) {
+                    layerNodes.push(new Node(structure[i-1], isOutputLayer));
+                }
+                this.layers.push(layerNodes);
+            }
+        }
+
+        forward(inputs) {
+            let acts = inputs;
+            for(const layer of this.layers) {
+                const nextActs = [];
+                for(const node of layer) {
+                    node.lastInputs = acts;
+                    let sum = node.bias;
+                    for(let w=0; w<node.weights.length; w++) sum += acts[w] * node.weights[w];
+                    node.raw = sum;
+                    if(node.isOutput) node.val = sigmoid(sum);
+                    else node.val = relu(sum);
+                    nextActs.push(node.val);
+                }
+                acts = nextActs;
+            }
+            return acts;
+        }
+
+        backward(target) {
+            const outLayer = this.layers[this.layers.length-1];
+            for(let i=0; i<outLayer.length; i++) {
+                const node = outLayer[i];
+                const err = (Array.isArray(target) ? target[i] : target) - node.val;
+                node.delta = err * dSigmoid(node.val); 
+            }
+            for(let i=this.layers.length-2; i>=0; i--) {
+                const layer = this.layers[i];
+                const nextLayer = this.layers[i+1];
+                for(let j=0; j<layer.length; j++) {
+                    const node = layer[j];
+                    let errSum = 0;
+                    for(const nextNode of nextLayer) errSum += nextNode.delta * nextNode.weights[j];
+                    node.delta = errSum * dRelu(node.raw);
+                }
+            }
+        }
+
+        update(lr) {
+            // MOMENTUM Factor (0.9 is standard)
+            // Helps plow through local minima and speed up convergence
+            const mu = 0.9; 
+
+            for(const layer of this.layers) {
+                for(const node of layer) {
+                    // Update Bias with Momentum
+                    const vBias = mu * node.biasVelocity + lr * node.delta;
+                    node.biasVelocity = vBias;
+                    node.bias += vBias;
+
+                    // Update Weights with Momentum
+                    for(let w=0; w<node.weights.length; w++) {
+                        const gradient = node.delta * node.lastInputs[w];
+                        const vWeight = mu * node.weightVelocities[w] + lr * gradient;
+                        node.weightVelocities[w] = vWeight;
+                        node.weights[w] += vWeight;
+                    }
+                }
+            }
+        }
+    }
+
+    /* --- APP LOGIC --- */
+    const CONFIG = { layers: [4, 4], lr: 0.02, delay: 20, showWeights: false };
+    let STATE = { net: null, data: { X: [], y: [] }, epoch: 0, running: false, history: { loss: [], acc: [] } };
+
+    const els = {
+        layers: document.getElementById('layers-list'),
+        lr: document.getElementById('lr-slider'), lrVal: document.getElementById('lr-val'),
+        speed: document.getElementById('speed-slider'), speedVal: document.getElementById('speed-val'),
+        weights: document.getElementById('chk-weights'), dataset: document.getElementById('dataset-select'),
+        btnTrain: document.getElementById('btn-train'), btnReset: document.getElementById('btn-reset'),
+        cvs: document.getElementById('nn-canvas'), dispEpoch: document.getElementById('disp-epoch'),
+        dispPhase: document.getElementById('disp-phase'),
+        gLoss: document.getElementById('loss-graph'), gAcc: document.getElementById('acc-graph'),
+        gBound: document.getElementById('boundary-graph')
+    };
+    const ctx = els.cvs.getContext('2d');
+
+    function renderBuilder() {
+        els.layers.innerHTML = '';
+        CONFIG.layers.forEach((count, i) => {
+            const div = document.createElement('div');
+            div.className = 'layer-row';
+            div.innerHTML = `<span>Hidden ${i+1}: <b>${count}</b></span>
+                <div><button class="btn-mini" onclick="modLayer(${i},-1)">-</button>
+                <button class="btn-mini" onclick="modLayer(${i},1)">+</button>
+                <button class="btn-mini" onclick="delLayer(${i})">×</button></div>`;
+            els.layers.appendChild(div);
+        });
+    }
+
+    window.addLayer = () => { CONFIG.layers.push(3); renderBuilder(); };
+    window.delLayer = (i) => { CONFIG.layers.splice(i, 1); renderBuilder(); };
+    window.modLayer = (i, d) => { CONFIG.layers[i] = Math.max(1, CONFIG.layers[i] + d); renderBuilder(); };
+
+    els.lr.oninput = (e) => { CONFIG.lr = parseFloat(e.target.value); els.lrVal.innerText = CONFIG.lr.toFixed(3); };
+    els.speed.oninput = (e) => { CONFIG.delay = parseInt(e.target.value); els.speedVal.innerText = CONFIG.delay; };
+    els.weights.onchange = (e) => { CONFIG.showWeights = e.target.checked; draw(); };
+    els.dataset.onchange = () => { els.btnReset.click(); };
+
+    els.btnTrain.onclick = async () => {
+        if(STATE.running) { STATE.running = false; els.btnTrain.innerText = "Resume"; return; }
+        if(!STATE.net) {
+            els.btnTrain.innerText = "Loading...";
+            const res = await fetch(`/api/data/${els.dataset.value}`);
+            const json = await res.json();
+            STATE.data = json;
+            STATE.net = new Network([2, ...CONFIG.layers, 1]);
+            STATE.epoch = 0; STATE.history = { loss: [], acc: [] };
+        }
+        STATE.running = true; els.btnTrain.innerText = "Pause"; loop();
+    };
+
+    els.btnReset.onclick = () => {
+        STATE.running = false; STATE.net = null; STATE.epoch = 0;
+        els.btnTrain.innerText = "Initialize & Train"; els.dispEpoch.innerText = "0";
+        ctx.clearRect(0,0,els.cvs.width, els.cvs.height);
+        [els.gLoss, els.gAcc, els.gBound].forEach(c => c.getContext('2d').clearRect(0,0,c.width,c.height));
+        draw();
+    };
+
+    function resize() { els.cvs.width = els.cvs.parentElement.offsetWidth; els.cvs.height = els.cvs.parentElement.offsetHeight; draw(); }
+    window.onresize = resize;
+    
+    function plot(canvas, data, fixedMax=null) {
+        if (canvas.width !== canvas.offsetWidth) { canvas.width = canvas.offsetWidth; canvas.height = canvas.offsetHeight; }
+        const c = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
+        c.clearRect(0,0,w,h); if(data.length < 2) return;
+        c.beginPath(); c.strokeStyle = "#000"; c.lineWidth = 1.2;
+        const viewData = data.slice(-50);
+        let min = Math.min(...viewData), max = fixedMax !== null ? fixedMax : Math.max(...viewData);
+        if (max === min) max = min + 1;
+        const step = w / (Math.max(viewData.length, 2) - 1);
+        viewData.forEach((val, i) => {
+            let norm = (val - min) / (max - min); if(norm < 0) norm = 0; if(norm > 1) norm = 1;
+            c[i===0?'moveTo':'lineTo'](i*step, (h-5) - (norm*(h-15)));
+        });
+        c.stroke();
+    }
+
+    function drawDecisionBoundary() {
+        const cvs = els.gBound;
+        if (cvs.width !== cvs.offsetWidth) { cvs.width = cvs.offsetWidth; cvs.height = cvs.offsetHeight; }
+        const c = cvs.getContext('2d'), w = cvs.width, h = cvs.height;
+        const resolution = 40, cellW = w/resolution, cellH = h/resolution;
+
+        // 1. Heatmap
+        for (let i = 0; i < resolution; i++) {
+            for (let j = 0; j < resolution; j++) {
+                // Map visualization range roughly -2.5 to 2.5 (Dataset is normalized ~ -2 to 2)
+                const x = (i / resolution) * 5.0 - 2.5;
+                const y = ((resolution - j) / resolution) * 5.0 - 2.5;
+                const out = STATE.net.forward([x, y])[0];
+                c.fillStyle = out > 0.5 ? "#fee2e2" : "#dbeafe";
+                c.fillRect(i * cellW, j * cellH, cellW+1, cellH+1);
+            }
+        }
+        // 2. Points
+        const toX = v => (v + 2.5) / 5.0 * w, toY = v => h - ((v + 2.5) / 5.0 * h);
+        STATE.data.X.forEach((pt, i) => {
+            c.beginPath(); c.arc(toX(pt[0]), toY(pt[1]), 3, 0, Math.PI*2);
+            c.fillStyle = STATE.data.y[i] === 1 ? "#dc2626" : "#2563eb";
+            c.strokeStyle = "rgba(0,0,0,0.3)"; c.lineWidth = 0.5;
+            c.stroke(); c.fill();
+        });
+    }
+
+    function draw(activeLayer = -1, isBackward = false) {
+        if(!STATE.net) return;
+        const w = els.cvs.width, h = els.cvs.height, net = STATE.net;
+        ctx.clearRect(0, 0, w, h);
+        const struct = [2, ...CONFIG.layers, 1], cols = struct.length, colSpan = w/cols;
+        const getPos = (c, r, rows) => ({ x: colSpan*c + colSpan/2, y: (h/(rows+1))*(r+1) });
+
+        for(let l=0; l<net.layers.length; l++) {
+            const layer = net.layers[l], prevCount = struct[l];
+            for(let n=0; n<layer.length; n++) {
+                const target = getPos(l+1, n, layer.length);
+                for(let p=0; p<prevCount; p++) {
+                    const src = getPos(l, p, prevCount);
+                    ctx.beginPath(); ctx.moveTo(src.x, src.y); ctx.lineTo(target.x, target.y);
+                    if(l===activeLayer) {
+                        ctx.strokeStyle = "#000"; ctx.lineWidth = 1.5;
+                        ctx.setLineDash(isBackward ? [4,4] : []);
+                    } else {
+                        ctx.strokeStyle = `rgba(0,0,0, ${Math.min(0.5, Math.abs(layer[n].weights[p])*0.4)})`;
+                        ctx.lineWidth = 0.5; ctx.setLineDash([]);
+                    }
+                    ctx.stroke();
+                    if(CONFIG.showWeights) {
+                        const mx = (src.x+target.x)/2, my = (src.y+target.y)/2;
+                        ctx.fillStyle="#fff"; ctx.fillRect(mx-10, my-6, 20, 12);
+                        ctx.fillStyle="#000"; ctx.textAlign="center"; ctx.fillText(layer[n].weights[p].toFixed(1), mx, my+3);
+                    }
+                }
+            }
+        }
+        for(let c=0; c<cols; c++) {
+            const count = struct[c];
+            for(let r=0; r<count; r++) {
+                const pos = getPos(c, r, count);
+                ctx.beginPath(); ctx.arc(pos.x, pos.y, 14, 0, Math.PI*2);
+                ctx.fillStyle = "#fff"; ctx.fill(); ctx.strokeStyle = "#000";
+                ctx.lineWidth = ((!isBackward && c===activeLayer+1) || (isBackward && c===activeLayer)) ? 2.5 : 1;
+                ctx.stroke();
+                if(c>0) {
+                    const val = net.layers[c-1][r].val;
+                    ctx.beginPath(); ctx.arc(pos.x, pos.y, 10 * Math.min(1.5, val), 0, Math.PI*2);
+                    ctx.fillStyle = "#000"; ctx.fill();
+                }
+            }
+        }
+    }
+
+    async function loop() {
+        if(!STATE.running) return;
+        const idx = Math.floor(Math.random() * STATE.data.X.length);
+        const X = STATE.data.X[idx], y = STATE.data.y[idx];
+
+        els.dispPhase.innerText = "FORWARD";
+        for(let l=0; l<STATE.net.layers.length; l++) { draw(l, false); if(CONFIG.delay > 10) await new Promise(r => setTimeout(r, CONFIG.delay)); }
+        const out = STATE.net.forward(X);
+        
+        els.dispPhase.innerText = "BACKWARD";
+        STATE.net.backward(y);
+        for(let l=STATE.net.layers.length-1; l>=0; l--) { draw(l, true); if(CONFIG.delay > 10) await new Promise(r => setTimeout(r, CONFIG.delay)); }
+        STATE.net.update(CONFIG.lr);
+
+        STATE.epoch++; els.dispEpoch.innerText = STATE.epoch;
+        STATE.history.loss.push(Math.pow(y - out[0], 2));
+        STATE.history.acc.push((Math.round(out[0]) === y) ? 1 : 0);
+
+        if(STATE.epoch % 10 === 0) {
+            plot(els.gLoss, STATE.history.loss);
+            plot(els.gAcc, STATE.history.acc.map((_, i, arr) => arr.slice(Math.max(0, i-20), i+1).reduce((a,b)=>a+b,0)/arr.slice(Math.max(0, i-20), i+1).length), 1);
+            drawDecisionBoundary();
+        }
+        draw();
+        if(CONFIG.delay <= 10) requestAnimationFrame(loop); else setTimeout(loop, 0);
+    }
+    renderBuilder(); setTimeout(resize, 100);
+</script>
+</body>
+</html>
